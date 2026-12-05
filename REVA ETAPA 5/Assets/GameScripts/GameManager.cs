@@ -13,14 +13,34 @@ using UnityEngine.SceneManagement;
 /// </summary>
 public class GameManager : MonoBehaviour
 {
-    private enum GameState { Playing, Won, Lost }
+    private enum GameState { ChoosingDifficulty, Playing, Won, Lost }
+    private enum Difficulty { Easy, Normal, Hard }
 
-    [Tooltip("Total time in seconds the player has to deposit all the waste.")]
-    [SerializeField] private float timeLimitSeconds = 180f;
+    [Tooltip("Total time in seconds in Normal mode (the time of the other modes is set below).")]
+    [SerializeField] private float timeLimitSeconds = 270f;
+
+    [Header("Difficulty (chosen by the player at the start)")]
+    [Tooltip("Easy mode: total time in seconds.")]
+    [SerializeField] private float easyTimeSeconds = 330f;
+    [Tooltip("Easy mode: seconds taken off the timer for each wrong deposit.")]
+    [SerializeField] private float easyPenaltySeconds = 5f;
+    [Tooltip("Normal mode: seconds taken off the timer for each wrong deposit.")]
+    [SerializeField] private float normalPenaltySeconds = 10f;
+    [Tooltip("Hard mode: total time in seconds.")]
+    [SerializeField] private float hardTimeSeconds = 180f;
+    [Tooltip("Hard mode: seconds taken off the timer for each wrong deposit.")]
+    [SerializeField] private float hardPenaltySeconds = 15f;
+
+    [Header("Rules")]
     [Tooltip("Share of the possible deposits (per waste type) needed to win. 0.8 = 80 %. " +
              "Some waste can be out of reach, so 1 (100 %) may be impossible to reach.")]
     [Range(0.1f, 1f)]
     [SerializeField] private float requiredShare = 0.8f;
+    [Tooltip("If on, waste whose type has no bin in the scene (for example metal) is removed when the game starts.")]
+    [SerializeField] private bool removeWasteWithoutBin = true;
+    [Tooltip("Size of the timer and end-screen text. 1 is large, 0.8 is smaller. It also scales with the window height.")]
+    [Range(0.5f, 1.5f)]
+    [SerializeField] private float uiScale = 0.8f;
     [Tooltip("Key that restarts the game from the win/lose screen.")]
     [SerializeField] private KeyCode restartKey = KeyCode.R;
     [Tooltip("Gamepad alternative to the restart key (A button on most controllers).")]
@@ -31,26 +51,74 @@ public class GameManager : MonoBehaviour
     private readonly Dictionary<string, int> goalPerType = new Dictionary<string, int>();
     private readonly Dictionary<string, int> depositedPerType = new Dictionary<string, int>();
 
-    private GameState state = GameState.Playing;
+    private ControlsHelp helpPanel;
+    private GameState state = GameState.ChoosingDifficulty;
+    private Difficulty difficulty = Difficulty.Normal;
+    private float penaltySeconds = 10f;
     private float timeLeft;
     private int totalDeposited;
     private int totalGoal;
+    private int mistakes;
+
+    // True while the game is running (not won or lost). Other scripts use it to hide their HUD.
+    public bool IsPlaying => state == GameState.Playing;
+
+    // Called when the player deposits in the wrong bin: counts the mistake and takes time off.
+    public void RegisterMistake(float penaltySeconds)
+    {
+        if (state != GameState.Playing) return;
+
+        mistakes++;
+        timeLeft = Mathf.Max(0f, timeLeft - penaltySeconds);
+    }
 
     private GUIStyle timerStyle;
     private GUIStyle titleStyle;
     private GUIStyle bodyStyle;
+    private GUIStyle buttonStyle;
     private Texture2D panelTexture;
 
     private void Start()
     {
-        Time.timeScale = 1f;
+        // The game waits (paused) until the player chooses a difficulty.
+        Time.timeScale = 0f;
         timeLeft = timeLimitSeconds;
+        Cursor.lockState = CursorLockMode.None;
+        Cursor.visible = true;
+
+        if (removeWasteWithoutBin)
+        {
+            RemoveWasteWithoutBin();
+        }
 
         BuildGoal();
 
         panelTexture = new Texture2D(1, 1);
         panelTexture.SetPixel(0, 0, new Color(0f, 0f, 0f, 0.85f));
         panelTexture.Apply();
+    }
+
+    // Destroys the waste items whose type has no bin, because the player could never deposit them.
+    private void RemoveWasteWithoutBin()
+    {
+        HashSet<string> typesWithBin = new HashSet<string>();
+        foreach (SortingBin bin in FindObjectsByType<SortingBin>())
+        {
+            typesWithBin.Add(ReadWasteType(bin));
+        }
+
+        if (typesWithBin.Count == 0) return;
+
+        int removed = 0;
+        foreach (WasteItem item in FindObjectsByType<WasteItem>())
+        {
+            if (typesWithBin.Contains(ReadWasteType(item))) continue;
+
+            Destroy(item.gameObject);
+            removed++;
+        }
+
+        Debug.Log("GameManager: removed " + removed + " waste items that have no bin.", this);
     }
 
     // Works out how many items must be deposited, per waste type, to win.
@@ -90,6 +158,22 @@ public class GameManager : MonoBehaviour
             totalGoal += goal;
         }
 
+        // One summary line in the Console, to check that the goal matches what can really be deposited.
+        string report = "GameManager goal report (required share " + requiredShare + ")\n";
+        for (int i = 0; i < bins.Length; i++)
+        {
+            report += "  bin '" + bins[i].name + "': type " + binTypeNames[i] + ", capacity " + bins[i].BinCapacity +
+                      ", position " + bins[i].transform.position.ToString("F1") + "\n";
+        }
+
+        foreach (KeyValuePair<string, int> pair in goalPerType)
+        {
+            report += "  " + pair.Key + ": items in scene " + Get(itemsPerType, pair.Key) +
+                      ", total bin capacity " + Get(capacityPerType, pair.Key) + ", goal " + pair.Value + "\n";
+        }
+
+        Debug.Log(report, this);
+
         if (totalGoal == 0)
         {
             Debug.LogError("GameManager: there is nothing to deposit (no bins or no waste in the scene).", this);
@@ -98,6 +182,12 @@ public class GameManager : MonoBehaviour
 
     private void Update()
     {
+        if (state == GameState.ChoosingDifficulty)
+        {
+            HandleDifficultyInput();
+            return;
+        }
+
         if (state != GameState.Playing)
         {
             if (Input.GetKeyDown(restartKey) || Input.GetKeyDown(gamepadRestartButton))
@@ -119,6 +209,118 @@ public class GameManager : MonoBehaviour
             timeLeft = 0f;
             EndGame(GameState.Lost);
         }
+    }
+
+    // Seconds taken off the timer for each wrong deposit in the chosen difficulty.
+    public float WrongBinPenaltySeconds => penaltySeconds;
+
+    // F1 / F2 / F3 on the keyboard, X / Y / B on a gamepad (A is used to close the help panel).
+    private void HandleDifficultyInput()
+    {
+        if (Input.GetKeyDown(KeyCode.F1) || Input.GetKeyDown(KeyCode.JoystickButton2))
+        {
+            StartGame(Difficulty.Easy);
+        }
+        else if (Input.GetKeyDown(KeyCode.F2) || Input.GetKeyDown(KeyCode.JoystickButton3))
+        {
+            StartGame(Difficulty.Normal);
+        }
+        else if (Input.GetKeyDown(KeyCode.F3) || Input.GetKeyDown(KeyCode.JoystickButton1))
+        {
+            StartGame(Difficulty.Hard);
+        }
+    }
+
+    private float TimeFor(Difficulty level)
+    {
+        switch (level)
+        {
+            case Difficulty.Easy: return easyTimeSeconds;
+            case Difficulty.Hard: return hardTimeSeconds;
+            default: return timeLimitSeconds;
+        }
+    }
+
+    private float PenaltyFor(Difficulty level)
+    {
+        switch (level)
+        {
+            case Difficulty.Easy: return easyPenaltySeconds;
+            case Difficulty.Hard: return hardPenaltySeconds;
+            default: return normalPenaltySeconds;
+        }
+    }
+
+    private static string NameOf(Difficulty level)
+    {
+        switch (level)
+        {
+            case Difficulty.Easy: return "Fácil";
+            case Difficulty.Hard: return "Difícil";
+            default: return "Normal";
+        }
+    }
+
+    private void StartGame(Difficulty level)
+    {
+        // The controls panel also pauses the game, so wait until the player closes it.
+        if (IsHelpPanelOpen()) return;
+
+        difficulty = level;
+        timeLeft = TimeFor(level);
+        penaltySeconds = PenaltyFor(level);
+        state = GameState.Playing;
+
+        Time.timeScale = 1f;
+        Cursor.lockState = CursorLockMode.Locked;
+        Cursor.visible = false;
+    }
+
+    // Asks the ControlsHelp script if its panel is open. It reads the private flag by name, so this
+    // script compiles with any version of ControlsHelp.
+    private bool IsHelpPanelOpen()
+    {
+        if (helpPanel == null)
+        {
+            helpPanel = FindAnyObjectByType<ControlsHelp>();
+            if (helpPanel == null) return false;
+        }
+
+        FieldInfo field = typeof(ControlsHelp).GetField("isOpen", BindingFlags.Instance | BindingFlags.NonPublic);
+        return field != null && (bool)field.GetValue(helpPanel);
+    }
+
+    private void DrawDifficultyMenu()
+    {
+        GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), panelTexture);
+
+        float titleHeight = titleStyle.fontSize * 1.6f;
+        float top = Screen.height * 0.12f;
+        GUI.Label(new Rect(0f, top, Screen.width, titleHeight), "Elige la dificultad", titleStyle);
+
+        float width = bodyStyle.fontSize * 26f;
+        float height = bodyStyle.fontSize * 3.4f;
+        float y = top + titleHeight + 10f;
+        string[] keys = { "F1 / X", "F2 / Y", "F3 / B" };
+
+        for (int i = 0; i < 3; i++)
+        {
+            Difficulty level = (Difficulty)i;
+            int seconds = Mathf.RoundToInt(TimeFor(level));
+            string label = NameOf(level) + "  (" + keys[i] + ")\n" +
+                           (seconds / 60) + ":" + (seconds % 60).ToString("00") + " de tiempo, cada error resta " +
+                           Mathf.RoundToInt(PenaltyFor(level)) + " s";
+
+            if (GUI.Button(new Rect((Screen.width - width) / 2f, y, width, height), label, buttonStyle))
+            {
+                StartGame(level);
+            }
+
+            y += height + 12f;
+        }
+
+        GUI.Label(new Rect(Screen.width * 0.1f, y, Screen.width * 0.8f, bodyStyle.fontSize * 3f),
+                  "Cuando domines un nivel, prueba el siguiente.", bodyStyle);
     }
 
     // Updates the deposited counters. Returns true when every goal has been reached.
@@ -162,6 +364,12 @@ public class GameManager : MonoBehaviour
     {
         CreateStyles();
 
+        if (state == GameState.ChoosingDifficulty)
+        {
+            DrawDifficultyMenu();
+            return;
+        }
+
         if (state == GameState.Playing)
         {
             int minutes = Mathf.FloorToInt(timeLeft / 60f);
@@ -183,16 +391,27 @@ public class GameManager : MonoBehaviour
             ? "¡Limpiaste el Plano Contaminado!"
             : "Se acabó el tiempo";
         string body = state == GameState.Won
-            ? "Allen separó todos los residuos. Residuos depositados: " + totalDeposited + "/" + totalGoal +
-              "\nTiempo restante: " + Mathf.CeilToInt(timeLeft) + " s"
+            ? "Allen separó los residuos. Residuos depositados: " + totalDeposited + "/" + totalGoal +
+              "\nErrores de clasificación: " + mistakes + "   Tiempo restante: " + Mathf.CeilToInt(timeLeft) + " s" +
+              "\nModo: " + NameOf(difficulty) +
+              (difficulty != Difficulty.Hard ? ". ¡Ahora prueba el modo " + NameOf(difficulty + 1) + "!" : ". ¡Dominaste el nivel más alto!") +
+              "\nSeparar los residuos en la fuente permite reciclarlos y cuidar el ambiente."
             : "Faltaron residuos por clasificar. Residuos depositados: " + totalDeposited + "/" + totalGoal +
-              "\n¡Inténtalo de nuevo!";
+              "\nErrores de clasificación: " + mistakes +
+              "\nCada residuo en su contenedor es un residuo que se puede reciclar. ¡Inténtalo de nuevo!";
 
-        GUI.Label(new Rect(0f, Screen.height * 0.30f, Screen.width, 80f), title, titleStyle);
-        GUI.Label(new Rect(0f, Screen.height * 0.30f + 90f, Screen.width, 120f), body, bodyStyle);
+        // Positions follow the font sizes, so the layout still fits when the text is scaled.
+        float titleHeight = titleStyle.fontSize * 1.6f;
+        float bodyHeight = bodyStyle.fontSize * 1.5f * 6f;
+        float top = Screen.height * 0.18f;
 
-        if (GUI.Button(new Rect(Screen.width / 2f - 150f, Screen.height * 0.30f + 230f, 300f, 60f),
-                       "Jugar de nuevo (" + restartKey + ")"))
+        GUI.Label(new Rect(0f, top, Screen.width, titleHeight), title, titleStyle);
+        GUI.Label(new Rect(Screen.width * 0.1f, top + titleHeight, Screen.width * 0.8f, bodyHeight), body, bodyStyle);
+
+        float buttonHeight = bodyStyle.fontSize * 2.2f;
+        if (GUI.Button(new Rect(Screen.width / 2f - bodyStyle.fontSize * 8f, top + titleHeight + bodyHeight + 10f,
+                                bodyStyle.fontSize * 16f, buttonHeight),
+                       "Jugar de nuevo (" + restartKey + ")", buttonStyle))
         {
             RestartGame();
         }
@@ -205,14 +424,14 @@ public class GameManager : MonoBehaviour
         timerStyle = new GUIStyle(GUI.skin.label)
         {
             alignment = TextAnchor.UpperCenter,
-            fontSize = 28,
+            fontSize = Mathf.Max(14, Mathf.RoundToInt(Screen.height / 30f * uiScale)),
             fontStyle = FontStyle.Bold
         };
 
         titleStyle = new GUIStyle(GUI.skin.label)
         {
             alignment = TextAnchor.MiddleCenter,
-            fontSize = 44,
+            fontSize = Mathf.Max(18, Mathf.RoundToInt(Screen.height / 20f * uiScale)),
             fontStyle = FontStyle.Bold
         };
         titleStyle.normal.textColor = Color.white;
@@ -220,9 +439,15 @@ public class GameManager : MonoBehaviour
         bodyStyle = new GUIStyle(GUI.skin.label)
         {
             alignment = TextAnchor.UpperCenter,
-            fontSize = 26
+            fontSize = Mathf.Max(14, Mathf.RoundToInt(Screen.height / 34f * uiScale)),
+            wordWrap = true
         };
         bodyStyle.normal.textColor = Color.white;
+
+        buttonStyle = new GUIStyle(GUI.skin.button)
+        {
+            fontSize = bodyStyle.fontSize
+        };
     }
 
     private static int Get(Dictionary<string, int> dictionary, string key)

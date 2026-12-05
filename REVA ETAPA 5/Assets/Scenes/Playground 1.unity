@@ -8079,6 +8079,8 @@ MonoBehaviour:
   depositInterval: 0.25
   binCapacity: 10
   limitToCapacity: 1
+  requireSelectedType: 1
+  wrongDepositCooldown: 1.5
   autoDeposit: 1
   depositKey: 101
   gamepadDepositButton: 332
@@ -11517,6 +11519,8 @@ MonoBehaviour:
   depositInterval: 0.25
   binCapacity: 10
   limitToCapacity: 1
+  requireSelectedType: 1
+  wrongDepositCooldown: 1.5
   autoDeposit: 1
   depositKey: 101
   gamepadDepositButton: 332
@@ -13336,6 +13340,8 @@ MonoBehaviour:
   depositInterval: 0.25
   binCapacity: 10
   limitToCapacity: 1
+  requireSelectedType: 1
+  wrongDepositCooldown: 1.5
   autoDeposit: 1
   depositKey: 101
   gamepadDepositButton: 332
@@ -17626,6 +17632,8 @@ MonoBehaviour:
   depositInterval: 0.25
   binCapacity: 10
   limitToCapacity: 1
+  requireSelectedType: 1
+  wrongDepositCooldown: 1.5
   autoDeposit: 1
   depositKey: 101
   gamepadDepositButton: 332
@@ -22493,6 +22501,8 @@ MonoBehaviour:
   depositInterval: 0.25
   binCapacity: 10
   limitToCapacity: 1
+  requireSelectedType: 1
+  wrongDepositCooldown: 1.5
   autoDeposit: 1
   depositKey: 101
   gamepadDepositButton: 332
@@ -23088,6 +23098,7 @@ GameObject:
   - component: {fileID: 1846992999}
   - component: {fileID: 1846993000}
   - component: {fileID: 1846993004}
+  - component: {fileID: 1846993005}
   m_Layer: 0
   m_Name: Game manager
   m_TagString: Untagged
@@ -23122,8 +23133,15 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 13bc74ab8b3edb54bba4260396a4ef8d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GameManager
-  timeLimitSeconds: 270
-  requiredShare: 0.8
+  timeLimitSeconds: 280
+  easyTimeSeconds: 330
+  easyPenaltySeconds: 5
+  normalPenaltySeconds: 10
+  hardTimeSeconds: 180
+  hardPenaltySeconds: 15
+  requiredShare: 0.624
+  removeWasteWithoutBin: 1
+  uiScale: 0.8
   restartKey: 114
   gamepadRestartButton: 330
 --- !u!114 &1846993004
@@ -23141,6 +23159,24 @@ MonoBehaviour:
   toggleKey: 104
   gamepadToggleButton: 336
   showAtStart: 1
+--- !u!114 &1846993005
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1846992998}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8987717efb8afed409b0ccd007453fc5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TeachingFeedback
+  wrongBinPenaltySeconds: 10
+  messageSeconds: 5
+  fontScale: 0.8
+  backpackFontScale: 0.6
+  wrongSound: {fileID: 0}
+  wrongSoundVolume: 0.8
 --- !u!1 &1848085556
 GameObject:
   m_ObjectHideFlags: 0
@@ -24154,6 +24190,8 @@ MonoBehaviour:
   depositInterval: 0.25
   binCapacity: 10
   limitToCapacity: 1
+  requireSelectedType: 1
+  wrongDepositCooldown: 1.5
   autoDeposit: 1
   depositKey: 101
   gamepadDepositButton: 332

@@ -26,11 +26,14 @@ public class ControlsHelp : MonoBehaviour
         { "Shift", "Correr" },
         { "Espacio / A", "Saltar" },
         { "Q / Botón Y", "Absorber los residuos cercanos" },
-        { "E / Botón X", "Depositar (es automático si estás cerca)" },
-        { "1 - 5 / Rueda del mouse / LB y RB", "Elegir el tipo de residuo de la mochila" },
+        { "E / Botón X", "Depositar el tipo elegido en el contenedor más cercano" },
+        { "1 - 4 / Rueda del mouse / LB y RB", "Elegir el tipo de residuo de la mochila" },
         { "R / Botón A", "Jugar de nuevo (en la pantalla final)" },
         { "H / Botón Back", "Abrir o cerrar esta ayuda" }
     };
+
+    // True while the help panel is open. Other scripts (like the difficulty menu) wait for it to close.
+    public static bool IsPanelOpen { get; private set; }
 
     private bool isOpen;
     private float timeScaleBeforeOpen = 1f;
@@ -70,6 +73,7 @@ public class ControlsHelp : MonoBehaviour
         if (isOpen) return;
 
         isOpen = true;
+        IsPanelOpen = true;
         timeScaleBeforeOpen = Time.timeScale;
         Time.timeScale = 0f;
     }
@@ -79,6 +83,7 @@ public class ControlsHelp : MonoBehaviour
         if (!isOpen) return;
 
         isOpen = false;
+        IsPanelOpen = false;
         Time.timeScale = timeScaleBeforeOpen;
     }
 
@@ -105,15 +110,16 @@ public class ControlsHelp : MonoBehaviour
         float width = Mathf.Min(Screen.width * 0.92f, 1100f);
         float left = (Screen.width - width) / 2f;
         float line = styleFontBase * 1.9f;
-        float y = Mathf.Max(10f, Screen.height * 0.5f - (Rows.GetLength(0) + 5) * line / 2f);
+        float y = Mathf.Max(10f, Screen.height * 0.5f - (Rows.GetLength(0) + 6) * line / 2f);
 
         GUI.Label(new Rect(left, y, width, line * 1.4f), "Controles", titleStyle);
         y += line * 1.5f;
 
-        GUI.Label(new Rect(left, y, width, line * 2.2f),
-                  "Objetivo: absorbe los residuos y deposítalos en su contenedor " +
-                  "(orgánico, vidrio y plástico) antes de que se acabe el tiempo.", goalStyle);
-        y += line * 2.4f;
+        GUI.Label(new Rect(left, y, width, line * 3.3f),
+                  "Objetivo: Allen limpia el Plano Contaminado. Absorbe los residuos con Q, elige su tipo " +
+                  "en la mochila y deposítalo en el contenedor correcto (orgánico, vidrio o plástico) con E. " +
+                  "Si te equivocas, pierdes tiempo. Así aprendes a separar para poder reciclar.", goalStyle);
+        y += line * 3.5f;
 
         for (int i = 0; i < Rows.GetLength(0); i++)
         {
