@@ -1,10 +1,10 @@
 fileFormatVersion: 2
-guid: 825c84ea67454484a8cf0162c1a6357b
+guid: ffadcd05a80fc5f42a5184137d5d90a7
 TextureImporter:
   internalIDToNameTable:
   - first:
-      213: 1462691605544993761
-    second: REVA_0
+      213: -2374777325563462375
+    second: reva 128x128_0
   externalObjects: {}
   serializedVersion: 13
   mipmaps:
@@ -115,13 +115,13 @@ TextureImporter:
     serializedVersion: 2
     sprites:
     - serializedVersion: 2
-      name: REVA_0
+      name: reva 128x128_0
       rect:
         serializedVersion: 2
         x: 0
         y: 0
-        width: 1205
-        height: 566
+        width: 1024
+        height: 1024
       alignment: 0
       pivot: {x: 0, y: 0}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -130,8 +130,8 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: 1e3847cf3468c4410800000000000000
-      internalID: 1462691605544993761
+      spriteID: 91d3321ca981b0fd0800000000000000
+      internalID: -2374777325563462375
       vertices: []
       indices: 
       edges: []
@@ -150,7 +150,7 @@ TextureImporter:
     spriteCustomMetadata:
       entries: []
     nameFileIdTable:
-      REVA_0: 1462691605544993761
+      reva 128x128_0: -2374777325563462375
   mipmapLimitGroupName: 
   pSDRemoveMatte: 0
   userData: 
